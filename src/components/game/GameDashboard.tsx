@@ -1,0 +1,361 @@
+"use client";
+import { useState, useEffect } from "react";
+import { createClient as createSupabaseClient } from "@/lib/supabase/client";
+import RankingScreen from "./RankingScreen";
+import ProfileScreen from "./ProfileScreen";
+import SettingsScreen from "./SettingsScreen";
+
+// --- DATOS HARCODED (Puedes mover a @/data/missions.ts más tarde) ---
+const MISSIONS = [
+  { id: 1, name: "DJ MASTER", goal: "Write the names of 3 songs you want to hear tonight.", reward: 50, type: "text", unlockTime: null },
+  { id: 2, name: "EASTER EGG", goal: "Find the hidden code and enter it in the app.", correctCode: "need support for one more shot", reward: 50, type: "code", unlockTime: null },
+  { id: 3, name: "PHOTO MODE", goal: "Take a photo at the official photocall and upload it.", reward: 100, type: "photo", unlockTime: null },
+  { id: 4, name: "FIND YOUR DUO", goal: "Find the person with the same card and upload a photo together.", reward: 100, type: "photo", unlockTime: null },
+  { id: 5, name: "GAME ZONE", goal: "Write the names of 3 different game zones at the Afterparty.", reward: 50, type: "text", unlockTime: null },
+  { id: 6, name: "THE SHOW", goal: "Take a photo/video of the guest artist and upload screenshot of Instagram post.", reward: 300, type: "photo", unlockTime: "02:15" },
+  { id: 7, name: "MVP", goal: "Collect at least 3 drink stamps and show at checkpoint.", reward: 100, type: "photo", unlockTime: null },
+  { id: 8, name: "LORE BOMB", goal: "Post a photo to X with #AfterpartyGamergy2025 and upload screenshot.", reward: 150, type: "photo", unlockTime: null },
+  { id: 9, name: "GG, EZ CLAP", goal: "Collect at least 5 drink stamps and show to checkpoint.", reward: 250, type: "photo", unlockTime: null },
+  { id: 10, name: "FINISH HIM", goal: "Record a mini-video and upload screenshot of Instagram Story.", reward: 350, type: "video", unlockTime: "03:30" }
+];
+
+const LEVEL_THRESHOLDS = [
+  { level: 0, xpNeeded: 0, totalXP: 0 },
+  { level: 1, xpNeeded: 500, totalXP: 500 },
+  { level: 2, xpNeeded: 1000, totalXP: 1500 },
+  { level: 3, xpNeeded: 1500, totalXP: 3000 },
+  { level: 4, xpNeeded: 2000, totalXP: 5000 }
+];
+
+function calculateLevel(xp: number) {
+  let currentLevel = 0;
+  let xpForNextLevel = 500;
+  for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
+    if (xp >= LEVEL_THRESHOLDS[i].totalXP) {
+      currentLevel = LEVEL_THRESHOLDS[i].level;
+      xpForNextLevel = LEVEL_THRESHOLDS[i + 1] ? LEVEL_THRESHOLDS[i + 1].totalXP : LEVEL_THRESHOLDS[i].totalXP + 2500;
+      break;
+    }
+  }
+  return { level: currentLevel, xpForNextLevel };
+}
+
+export default function GameDashboard({ user }: { user: any }) {
+  const [currentScreen, setCurrentScreen] = useState("home");
+  const [selectedMission, setSelectedMission] = useState<number | null>(null);
+  const [userXP, setUserXP] = useState(() => {
+    if (typeof window === "undefined") return 0;
+    const saved = localStorage.getItem("gameXP");
+    return saved ? parseInt(saved) : 0;
+  });
+  const [completedMissions, setCompletedMissions] = useState<number[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem("completedMissions");
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [missionData, setMissionData] = useState<Record<number, any>>(() => {
+    if (typeof window === "undefined") return {};
+    const saved = localStorage.getItem("missionData");
+    return saved ? JSON.parse(saved) : {};
+  });
+
+  // Calcula nivel y progreso
+  const { level, xpForNextLevel } = calculateLevel(userXP);
+  const baseTotal = LEVEL_THRESHOLDS[level]?.totalXP || 0;
+  const progressPercent = Math.max(0, Math.min(100, ((userXP - baseTotal) / (xpForNextLevel - baseTotal)) * 100));
+
+  // Check de unlock por hora (formato HH:MM)
+  const isMissionUnlocked = (mission: any) => {
+    if (!mission.unlockTime) return true;
+    // Obtiene hora local actual en formato HH:MM
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    const current = `${hh}:${mm}`;
+    return current >= mission.unlockTime;
+  };
+
+  const handleMissionComplete = async (missionId: number, data: any) => {
+    const mission = MISSIONS.find((m) => m.id === missionId);
+    if (!mission) return;
+    if (completedMissions.includes(missionId)) return;
+
+    try {
+      const payload = {
+        user_id: user?.id,
+        mission_id: missionId,
+        event_id: "gamergy2025",
+        proof_url: data.proof_url ?? data.proof_filename ?? null,
+        proof_text: data.proof_text ?? null,
+        reward: mission.reward,
+      };
+
+      const res = await fetch("/api/game/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert("Error saving mission: " + (err?.error || res.statusText));
+        return;
+      }
+
+      const json = await res.json();
+
+      // Guardar datos inmediatamente en localStorage
+      const newXP = json?.xp || userXP + mission.reward;
+      const newCompleted = [...completedMissions, missionId];
+      const newMissionData = { ...missionData, [missionId]: data };
+
+      // Guardar en localStorage
+      localStorage.setItem("gameXP", newXP.toString());
+      localStorage.setItem("completedMissions", JSON.stringify(newCompleted));
+      localStorage.setItem("missionData", JSON.stringify(newMissionData));
+
+      // Actualizar estado
+      setUserXP(newXP);
+      setCompletedMissions(newCompleted);
+      setMissionData(newMissionData);
+      setSelectedMission(null);
+    } catch (e) {
+      console.error(e);
+      alert("Network error while saving mission");
+    }
+  };
+
+  // Mock load: si quieres cargar desde Supabase, reemplaza useEffect por fetch real
+  useEffect(() => {
+    // ejemplo: cargar XP del usuario desde DB al montar
+    // setUserXP(120); // descomenta para pruebas
+  }, []);
+
+  // Guardar XP en localStorage cuando cambia
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("gameXP", userXP.toString());
+    }
+  }, [userXP]);
+
+  // Guardar misiones completadas en localStorage cuando cambian
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("completedMissions", JSON.stringify(completedMissions));
+    }
+  }, [completedMissions]);
+
+  // Guardar datos de misiones en localStorage cuando cambian
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("missionData", JSON.stringify(missionData));
+    }
+  }, [missionData]);
+
+  return (
+    <div className="min-h-screen pb-24 bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e]">
+      <header className="sticky top-0 z-50 bg-purple-900/90 backdrop-blur p-4 border-b border-purple-500/30">
+        <h1 className="text-2xl font-orbitron font-bold text-center glow text-white">LEVEL-UP EVENTS</h1>
+
+        {currentScreen !== "home" && (
+          <div className="mt-4 max-w-md mx-auto">
+            <div className="flex justify-between text-xs font-bold mb-1 text-purple-200">
+              <span>LVL {level}</span>
+              <span>{userXP} / {xpForNextLevel} XP</span>
+            </div>
+            <div className="h-3 bg-black/40 rounded-full overflow-hidden border border-purple-500/30">
+              <div
+                className="h-full bg-gradient-to-r from-purple-500 to-indigo-400 transition-all duration-500"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main className="p-4 max-w-3xl mx-auto">
+        {currentScreen === "home" && (
+          <div className="grid gap-4">
+            <div
+              onClick={() => setCurrentScreen("missions")}
+              className="mission-card p-6 rounded-xl cursor-pointer hover:scale-[1.02]"
+            >
+              <h3 className="font-orbitron text-xl font-bold text-white">Afterparty Gamergy 2025</h3>
+              <p className="text-green-400 text-sm animate-pulse">● AVAILABLE</p>
+            </div>
+
+            <div className="mission-card locked p-6 rounded-xl opacity-50">
+              <h3 className="font-orbitron text-xl font-bold text-white">Coming Soon</h3>
+              <p className="text-gray-400 text-sm">🔒 LOCKED</p>
+            </div>
+          </div>
+        )}
+
+        {currentScreen === "missions" && !selectedMission && (
+          <div className="grid gap-3">
+            {MISSIONS.map((mission) => {
+              const unlocked = isMissionUnlocked(mission);
+              return (
+                <div
+                  key={mission.id}
+                  onClick={() => unlocked && setSelectedMission(mission.id)}
+                  className={`mission-card p-4 rounded-xl flex justify-between items-center ${completedMissions.includes(mission.id) ? "border-green-500" : ""} ${!unlocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:scale-[1.01]"}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${completedMissions.includes(mission.id) ? "bg-green-600" : "bg-purple-600"}`}>
+                      {completedMissions.includes(mission.id) ? "✓" : mission.id}
+                    </div>
+                    <div>
+                      <h4 className="font-orbitron font-bold text-white">{mission.name}</h4>
+                      <p className="text-xs text-purple-300">{mission.goal.substring(0, 60)}{mission.goal.length > 60 ? "..." : ""}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="block font-bold text-purple-400">+{mission.reward} XP</span>
+                    {!unlocked && <span className="text-xs text-yellow-300">Unlocks at {mission.unlockTime}</span>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {selectedMission && (
+          <div className="p-4 bg-purple-900/50 rounded-xl border border-purple-500">
+            <button onClick={() => setSelectedMission(null)} className="mb-4 text-sm text-purple-300">← Back</button>
+            <h2 className="text-2xl font-bold mb-2">{MISSIONS.find((m) => m.id === selectedMission)?.name}</h2>
+            <p className="mb-4">{MISSIONS.find((m) => m.id === selectedMission)?.goal}</p>
+
+            {/* Mostrar si ya está completada */}
+            {completedMissions.includes(selectedMission) && (
+              <div className="p-4 bg-green-900/30 border border-green-500 rounded-lg mb-4">
+                <p className="text-green-400 font-bold">✓ MISSION COMPLETED!</p>
+                <p className="text-green-300 text-sm">+{MISSIONS.find((m) => m.id === selectedMission)?.reward} XP earned</p>
+                {missionData[selectedMission]?.proof_url && (
+                  <div className="mt-3">
+                    <p className="text-sm text-gray-300 mb-2">Uploaded proof:</p>
+                    <img src={missionData[selectedMission].proof_url} alt="Proof" className="max-w-full h-48 object-cover rounded-lg" />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Zona de interacción básica por tipo */}
+            {!completedMissions.includes(selectedMission) && (
+              <>
+                {MISSIONS.find((m) => m.id === selectedMission)?.type === "text" && (
+                  <MissionTextForm missionId={selectedMission} onComplete={handleMissionComplete} />
+                )}
+
+                {MISSIONS.find((m) => m.id === selectedMission)?.type === "code" && (
+                  <MissionCodeForm missionId={selectedMission} onComplete={handleMissionComplete} correctCode={(MISSIONS.find((m) => m.id === selectedMission) as any).correctCode} />
+                )}
+
+                {(MISSIONS.find((m) => m.id === selectedMission)?.type === "photo" || MISSIONS.find((m) => m.id === selectedMission)?.type === "video") && (
+                  <MissionUploadForm missionId={selectedMission} onComplete={handleMissionComplete} user={user} missionData={missionData[selectedMission]} />
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {currentScreen === "ranking" && <RankingScreen currentUserId={user?.id} userXP={userXP} completedMissions={completedMissions} />}
+        {currentScreen === "profile" && <ProfileScreen userId={user?.id} userXP={userXP} completedMissions={completedMissions} />}
+        {currentScreen === "settings" && <SettingsScreen userId={user?.id} email={user?.email} />}
+      </main>
+
+      <nav className="fixed bottom-0 left-0 right-0 bg-[#1e1b3c] border-t border-purple-500 p-3 flex justify-around">
+        <button onClick={() => setCurrentScreen("home")} className={currentScreen === "home" ? "text-purple-400" : "text-gray-400"}>🏠 Home</button>
+        <button onClick={() => setCurrentScreen("ranking")} className={currentScreen === "ranking" ? "text-purple-400" : "text-gray-400"}>🏆 Ranking</button>
+        <button onClick={() => setCurrentScreen("profile")} className={currentScreen === "profile" ? "text-purple-400" : "text-gray-400"}>👤 Profile</button>
+        <button onClick={() => setCurrentScreen("settings")} className={currentScreen === "settings" ? "text-purple-400" : "text-gray-400"}>⚙️ Settings</button>
+      </nav>
+    </div>
+  );
+}
+
+/* -------------------------- Subcomponents simples -------------------------- */
+
+function MissionTextForm({ missionId, onComplete }: { missionId: number; onComplete: (id: number, data: any) => void; }) {
+  const [value, setValue] = useState("");
+  return (
+    <div>
+      <textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="Write your answer..." className="w-full p-3 rounded-md bg-black/30 text-white mb-3" />
+      <button onClick={() => { if (value.trim().length === 0) return alert("Please add your answer."); onComplete(missionId, { proof_text: value }); }} className="w-full py-3 bg-green-600 rounded-lg font-bold">Submit</button>
+    </div>
+  );
+}
+
+function MissionCodeForm({ missionId, onComplete, correctCode }: { missionId: number; onComplete: (id: number, data: any) => void; correctCode: string; }) {
+  const [code, setCode] = useState("");
+  const tryCode = () => {
+    if (code.trim() === correctCode) {
+      onComplete(missionId, { proof_text: code });
+    } else {
+      alert("Código incorrecto. Intenta de nuevo.");
+    }
+  };
+  return (
+    <div>
+      <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter code..." className="w-full p-3 rounded-md bg-black/30 text-white mb-3" />
+      <button onClick={tryCode} className="w-full py-3 bg-green-600 rounded-lg font-bold">Submit Code</button>
+    </div>
+  );
+}
+
+function MissionUploadForm({ missionId, onComplete, user, missionData }: { missionId: number; onComplete: (id: number, data: any) => void; user: any; missionData?: any }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [preview, setPreview] = useState<string | null>(missionData?.proof_url || null);
+
+  const uploadToSupabase = async () => {
+    if (!file) return alert("Please select a file.");
+    if (!user?.id) return alert("User not authenticated");
+    setLoading(true);
+    try {
+      // Use server API to upload (bypasses RLS on Storage)
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("userId", user.id);
+      formData.append("missionId", String(missionId));
+
+      const res = await fetch("/api/game/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert("Upload failed: " + (err?.error || res.statusText));
+        setLoading(false);
+        return;
+      }
+
+      const json = await res.json();
+      const publicUrl = json.url || null;
+      setPreview(publicUrl);
+
+      // Call onComplete with proof_url
+      onComplete(missionId, { proof_url: publicUrl, proof_filename: json.path });
+    } catch (e) {
+      console.error(e);
+      alert("Upload error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div>
+      <input type="file" accept="image/*,video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="mb-3" />
+      <button onClick={uploadToSupabase} disabled={loading} className="w-full py-3 bg-green-600 rounded-lg font-bold">{loading ? "Uploading…" : "Upload & Complete"}</button>
+      {preview && (
+        <div className="mt-4">
+          <p className="text-sm text-gray-300 mb-2">Preview:</p>
+          <img src={preview} alt="Preview" className="max-w-full h-48 object-cover rounded-lg" />
+        </div>
+      )}
+      <p className="text-xs text-gray-300 mt-2">Nota: Esto sube a Supabase Storage y registra la misión.</p>
+    </div>
+  );
+}

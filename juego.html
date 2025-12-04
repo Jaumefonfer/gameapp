@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#302b63">
+    <title>LEVEL-UP EVENTS by DÜES</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Rajdhani', sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        * {
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        .orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        
+        .glow {
+            text-shadow: 0 0 10px rgba(139, 92, 246, 0.8),
+                         0 0 20px rgba(139, 92, 246, 0.6),
+                         0 0 30px rgba(139, 92, 246, 0.4);
+        }
+        
+        .glow-box {
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.3),
+                        inset 0 0 20px rgba(139, 92, 246, 0.1);
+        }
+        
+        .mission-card {
+            background: linear-gradient(145deg, #1e1b3c, #2d2656);
+            border: 2px solid rgba(139, 92, 246, 0.3);
+            transition: all 0.3s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .mission-card:active:not(.locked) {
+            transform: scale(0.98);
+        }
+        
+        .mission-card:hover:not(.locked) {
+            transform: translateY(-5px);
+            border-color: rgba(139, 92, 246, 0.8);
+            box-shadow: 0 10px 30px rgba(139, 92, 246, 0.4);
+        }
+        
+        .mission-card.locked {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .mission-card.completed {
+            border-color: rgba(34, 197, 94, 0.8);
+            background: linear-gradient(145deg, #1e3a1e, #2d562d);
+        }
+        
+        .progress-bar-bg {
+            background: rgba(0, 0, 0, 0.3);
+            border: 2px solid rgba(139, 92, 246, 0.3);
+        }
+        
+        .progress-bar-fill {
+            background: linear-gradient(90deg, #8b5cf6, #a78bfa, #c4b5fd);
+            transition: width 0.5s ease;
+        }
+        
+        .nav-icon {
+            transition: all 0.3s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .nav-icon:active {
+            transform: scale(0.9);
+        }
+        
+        .nav-icon.active {
+            color: #8b5cf6;
+            transform: scale(1.2);
+        }
+        
+        .event-card {
+            background: linear-gradient(145deg, #1e1b3c, #2d2656);
+            border: 3px solid rgba(139, 92, 246, 0.5);
+            transition: all 0.3s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .event-card:not(.locked):active {
+            transform: scale(0.98);
+        }
+        
+        .event-card:not(.locked):hover {
+            transform: scale(1.05);
+            border-color: rgba(139, 92, 246, 1);
+            box-shadow: 0 15px 40px rgba(139, 92, 246, 0.5);
+        }
+        
+        .event-card.locked {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .animate-pulse-slow {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        input, textarea {
+            background: rgba(0, 0, 0, 0.3);
+            border: 2px solid rgba(139, 92, 246, 0.3);
+            color: white;
+            transition: all 0.3s ease;
+            font-size: 16px; /* Prevents zoom on iOS */
+            -webkit-user-select: text;
+            user-select: text;
+        }
+        
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: rgba(139, 92, 246, 0.8);
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.3);
+        }
+        
+        button {
+            transition: all 0.3s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        button:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+        
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(139, 92, 246, 0.4);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .leaderboard-row {
+            background: rgba(139, 92, 246, 0.1);
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .leaderboard-row:hover {
+            background: rgba(139, 92, 246, 0.2);
+            border-left-color: #8b5cf6;
+        }
+        
+        .leaderboard-row.top-1 {
+            border-left-color: #fbbf24;
+            background: rgba(251, 191, 36, 0.1);
+        }
+        
+        .leaderboard-row.top-2 {
+            border-left-color: #94a3b8;
+            background: rgba(148, 163, 184, 0.1);
+        }
+        
+        .leaderboard-row.top-3 {
+            border-left-color: #cd7f32;
+            background: rgba(205, 127, 50, 0.1);
+        }
+        
+        /* Mobile-specific styles */
+        @media (max-width: 768px) {
+            .mission-card:hover {
+                transform: none;
+            }
+            
+            .event-card:not(.locked):hover {
+                transform: none;
+            }
+            
+            button:hover:not(:disabled) {
+                transform: none;
+            }
+        }
+        
+        /* Safe area for iPhone notch */
+        @supports (padding: max(0px)) {
+            body {
+                padding-top: max(0px, env(safe-area-inset-top));
+                padding-bottom: max(0px, env(safe-area-inset-bottom));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Missions data
+        const MISSIONS = [
+            {
+                id: 1,
+                name: "DJ MASTER",
+                goal: "Write the names of 3 songs you want to hear tonight.",
+                notes: "There are no right or wrong answers, we just want to know your music taste!",
+                reward: 50,
+                type: "text",
+                requiredCount: 3,
+                unlockTime: null
+            },
+            {
+                id: 2,
+                name: "EASTER EGG",
+                goal: "Find the hidden code and enter it correctly in the app.",
+                clue: "Time to go Away From Keyboard.",
+                correctCode: "need support for one more shot",
+                reward: 50,
+                type: "code",
+                unlockTime: null
+            },
+            {
+                id: 3,
+                name: "PHOTO MODE",
+                goal: "Take a photo (solo or with friends) at the official photocall and upload it to the app.",
+                reward: 100,
+                type: "photo",
+                unlockTime: null
+            },
+            {
+                id: 4,
+                name: "FIND YOUR DUO",
+                goal: "Find the person with the same card as you (physical cards from the ticket desk). Take a photo together and upload it to the app.",
+                reward: 100,
+                type: "photo",
+                unlockTime: null
+            },
+            {
+                id: 5,
+                name: "GAME ZONE",
+                goal: "Write the names of 3 different game zones at the Official Gamergy Afterparty.",
+                reward: 50,
+                type: "text",
+                requiredCount: 3,
+                unlockTime: null
+            },
+            {
+                id: 6,
+                name: "THE SHOW",
+                goal: "Take a photo or video of the guest artist and upload it to Instagram, tagging @keybladerap and @gamergy_es. Then, upload a screenshot of your post to the app.",
+                reward: 300,
+                type: "photo",
+                unlockTime: "02:15"
+            },
+            {
+                id: 7,
+                name: "MVP",
+                goal: "Collect at least 3 drink stamps, take a photo, and show it to staff at the 'Checkpoint.'",
+                reward: 100,
+                type: "photo",
+                unlockTime: null
+            },
+            {
+                id: 8,
+                name: "LORE BOMB",
+                goal: "Upload a photo that sums up your night to X (Twitter) using #AfterpartyGamergy2025. Then, upload a screenshot of your post to the app.",
+                reward: 150,
+                type: "photo",
+                unlockTime: null
+            },
+            {
+                id: 9,
+                name: "GG, EZ CLAP",
+                goal: "Collect at least 5 drink stamps and show them to staff at the 'Checkpoint.'",
+                reward: 250,
+                type: "photo",
+                unlockTime: null
+            },
+            {
+                id: 10,
+                name: "FINISH HIM",
+                goal: "Record a mini-video of you and your friends performing a gamer dance/emote. Upload it to Instagram Stories, mention @gamergy_es, and use the hashtag #AfterpartyGamergy2025. Then, upload a screenshot of your story to the app.",
+                notes: "Your friends can use the same video as proof for their own mission.",
+                reward: 350,
+                type: "photo",
+                unlockTime: "03:30"
+            }
+        ];
+
+        // XP Level thresholds
+        const LEVEL_THRESHOLDS = [
+            { level: 0, xpNeeded: 0, totalXP: 0 },
+            { level: 1, xpNeeded: 500, totalXP: 500 },
+            { level: 2, xpNeeded: 1000, totalXP: 1500 },
+            { level: 3, xpNeeded: 1500, totalXP: 3000 },
+            { level: 4, xpNeeded: 2000, totalXP: 5000 }
+        ];
+
+        function calculateLevel(xp) {
+            let currentLevel = 0;
+            let xpForNextLevel = 500;
+            let totalXPNeeded = 500;
+            
+            for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
+                if (xp >= LEVEL_THRESHOLDS[i].totalXP) {
+                    currentLevel = LEVEL_THRESHOLDS[i].level;
+                    if (i < LEVEL_THRESHOLDS.length - 1) {
+                        xpForNextLevel = LEVEL_THRESHOLDS[i + 1].totalXP;
+                    } else {
+                        xpForNextLevel = LEVEL_THRESHOLDS[i].totalXP + 2500; // Level 4+
+                    }
+                    break;
+                }
+            }
+            
+            return { level: currentLevel, xpForNextLevel };
+        }
+
+        function checkMissionUnlocked(mission) {
+            if (!mission.unlockTime) return true;
+            
+            const now = new Date();
+            const [hours, minutes] = mission.unlockTime.split(':').map(Number);
+            const unlockDate = new Date();
+            unlockDate.setHours(hours, minutes, 0, 0);
+            
+            return now >= unlockDate;
+        }
+
+        // Main App Component
+        function App() {
+            const [currentScreen, setCurrentScreen] = useState('home');
+            const [selectedEvent, setSelectedEvent] = useState(null);
+            const [selectedMission, setSelectedMission] = useState(null);
+            const [userXP, setUserXP] = useState(() => {
+                const saved = localStorage.getItem('userXP');
+                return saved ? parseInt(saved) : 0;
+            });
+            const [completedMissions, setCompletedMissions] = useState(() => {
+                const saved = localStorage.getItem('completedMissions');
+                return saved ? JSON.parse(saved) : [];
+            });
+            const [missionData, setMissionData] = useState(() => {
+                const saved = localStorage.getItem('missionData');
+                return saved ? JSON.parse(saved) : {};
+            });
+            const [userName, setUserName] = useState(() => {
+                const saved = localStorage.getItem('userName');
+                return saved ? saved : 'Player';
+            });
+
+            // Guardar XP cuando cambia
+            useEffect(() => {
+                localStorage.setItem('userXP', userXP);
+            }, [userXP]);
+
+            // Guardar misiones completadas cuando cambian
+            useEffect(() => {
+                localStorage.setItem('completedMissions', JSON.stringify(completedMissions));
+            }, [completedMissions]);
+
+            // Guardar datos de misiones cuando cambian
+            useEffect(() => {
+                localStorage.setItem('missionData', JSON.stringify(missionData));
+            }, [missionData]);
+
+            // Guardar nombre del usuario cuando cambia
+            useEffect(() => {
+                localStorage.setItem('userName', userName);
+            }, [userName]);
+
+            const { level, xpForNextLevel } = calculateLevel(userXP);
+            const currentLevelXP = level === 0 ? 0 : LEVEL_THRESHOLDS[level].totalXP;
+            const xpProgress = ((userXP - currentLevelXP) / (xpForNextLevel - currentLevelXP)) * 100;
+
+            const handleEventSelect = (eventId) => {
+                if (eventId === 'gamergy2025') {
+                    setSelectedEvent(eventId);
+                    setCurrentScreen('missions');
+                }
+            };
+
+            const handleMissionComplete = (missionId, data) => {
+                if (!completedMissions.includes(missionId)) {
+                    const mission = MISSIONS.find(m => m.id === missionId);
+                    setUserXP(prev => prev + mission.reward);
+                    setCompletedMissions(prev => [...prev, missionId]);
+                    setMissionData(prev => ({ ...prev, [missionId]: data }));
+                }
+                setSelectedMission(null);
+            };
+
+            return (
+                <div className="min-h-screen pb-20 text-white">
+                    {/* Header */}
+                    <div className="bg-gradient-to-r from-purple-900 to-indigo-900 p-4 shadow-2xl sticky top-0 z-50">
+                        <div className="max-w-4xl mx-auto">
+                            <h1 className="text-3xl font-bold orbitron glow text-center">LEVEL-UP EVENTS</h1>
+                            <p className="text-center text-purple-300 text-sm mt-1">by DÜES</p>
+                            
+                            {currentScreen === 'missions' && (
+                                <div className="mt-4">
+                                    <div className="flex justify-between items-center mb-2">
+                                        <span className="text-sm font-semibold">Level {level}</span>
+                                        <span className="text-sm">{userXP} / {xpForNextLevel} XP</span>
+                                    </div>
+                                    <div className="progress-bar-bg rounded-full h-4 overflow-hidden">
+                                        <div 
+                                            className="progress-bar-fill h-full rounded-full"
+                                            style={{ width: `${xpProgress}%` }}
+                                        ></div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Main Content */}
+                    <div className="max-w-4xl mx-auto p-4">
+                        {currentScreen === 'home' && <HomeScreen onEventSelect={handleEventSelect} />}
+                        {currentScreen === 'missions' && !selectedMission && (
+                            <MissionsScreen 
+                                missions={MISSIONS}
+                                completedMissions={completedMissions}
+                                onMissionSelect={setSelectedMission}
+                            />
+                        )}
+                        {selectedMission && (
+                            <MissionDetail
+                                mission={MISSIONS.find(m => m.id === selectedMission)}
+                                onComplete={handleMissionComplete}
+                                onBack={() => setSelectedMission(null)}
+                                isCompleted={completedMissions.includes(selectedMission)}
+                            />
+                        )}
+                        {currentScreen === 'rewards' && <RewardsScreen userXP={userXP} level={level} />}
+                        {currentScreen === 'profile' && (
+                            <ProfileScreen 
+                                userName={userName}
+                                userXP={userXP}
+                                level={level}
+                                completedMissions={completedMissions}
+                                missions={MISSIONS}
+                            />
+                        )}
+                        {currentScreen === 'ranking' && (
+                            <RankingScreen currentUserXP={userXP} currentUserName={userName} />
+                        )}
+                        {currentScreen === 'settings' && <SettingsScreen userName={userName} setUserName={setUserName} />}
+                    </div>
+
+                    {/* Bottom Navigation */}
+                    <nav className="fixed bottom-0 left-0 right-0 bg-gradient-to-r from-purple-900 to-indigo-900 shadow-2xl border-t-2 border-purple-500">
+                        <div className="max-w-4xl mx-auto flex justify-around items-center py-3">
+                            <NavButton 
+                                icon="🏠" 
+                                label="Home" 
+                                active={currentScreen === 'home'}
+                                onClick={() => setCurrentScreen('home')}
+                            />
+                            <NavButton 
+                                icon="🎁" 
+                                label="Rewards" 
+                                active={currentScreen === 'rewards'}
+                                onClick={() => setCurrentScreen('rewards')}
+                            />
+                            <NavButton 
+                                icon="👤" 
+                                label="Profile" 
+                                active={currentScreen === 'profile'}
+                                onClick={() => setCurrentScreen('profile')}
+                            />
+                            <NavButton 
+                                icon="🏆" 
+                                label="Ranking" 
+                                active={currentScreen === 'ranking'}
+                                onClick={() => setCurrentScreen('ranking')}
+                            />
+                            <NavButton 
+                                icon="⚙️" 
+                                label="Settings" 
+                                active={currentScreen === 'settings'}
+                                onClick={() => setCurrentScreen('settings')}
+                            />
+                        </div>
+                    </nav>
+                </div>
+            );
+        }
+
+        function NavButton({ icon, label, active, onClick }) {
+            return (
+                <button 
+                    onClick={onClick}
+                    className={`flex flex-col items-center nav-icon ${active ? 'active' : 'text-purple-300'}`}
+                >
+                    <span className="text-2xl mb-1">{icon}</span>
+                    <span className="text-xs font-semibold">{label}</span>
+                </button>
+            );
+        }
+
+        function HomeScreen({ onEventSelect }) {
+            return (
+                <div className="py-8">
+                    <h2 className="text-2xl font-bold orbitron text-center mb-8 glow">SELECT YOUR EVENT</h2>
+                    
+                    <div className="space-y-6">
+                        {/* Event 1 - Available */}
+                        <div 
+                            className="event-card rounded-xl p-6 cursor-pointer glow-box"
+                            onClick={() => onEventSelect('gamergy2025')}
+                        >
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="text-xl font-bold orbitron">Afterparty Gamergy 2025</h3>
+                                <span className="text-green-400 text-sm font-bold animate-pulse-slow">● AVAILABLE</span>
+                            </div>
+                            <p className="text-purple-300 text-sm mb-4">Complete missions, earn XP, and level up!</p>
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs text-gray-400">10 Missions Available</span>
+                                <span className="text-purple-400 font-bold">ENTER →</span>
+                            </div>
+                        </div>
+
+                        {/* Event 2 - Locked */}
+                        <div className="event-card locked rounded-xl p-6">
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="text-xl font-bold orbitron">Coming Soon</h3>
+                                <span className="text-gray-500 text-sm">🔒 LOCKED</span>
+                            </div>
+                            <p className="text-gray-500 text-sm">Stay tuned for upcoming events!</p>
+                        </div>
+
+                        {/* Event 3 - Locked */}
+                        <div className="event-card locked rounded-xl p-6">
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="text-xl font-bold orbitron">Coming Soon</h3>
+                                <span className="text-gray-500 text-sm">🔒 LOCKED</span>
+                            </div>
+                            <p className="text-gray-500 text-sm">More amazing events are on the way!</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function MissionsScreen({ missions, completedMissions, onMissionSelect }) {
+            return (
+                <div className="py-6">
+                    <h2 className="text-2xl font-bold orbitron text-center mb-6 glow">MISSIONS</h2>
+                    
+                    <div className="grid grid-cols-1 gap-4">
+                        {missions.map(mission => {
+                            const isCompleted = completedMissions.includes(mission.id);
+                            const isUnlocked = checkMissionUnlocked(mission);
+                            const isLocked = !isUnlocked;
+
+                            return (
+                                <div
+                                    key={mission.id}
+                                    className={`mission-card rounded-xl p-5 cursor-pointer ${isLocked ? 'locked' : ''} ${isCompleted ? 'completed' : ''}`}
+                                    onClick={() => !isLocked && onMissionSelect(mission.id)}
+                                >
+                                    <div className="flex items-start justify-between mb-3">
+                                        <div className="flex items-center space-x-3">
+                                            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold orbitron ${isCompleted ? 'bg-green-600' : 'bg-purple-600'}`}>
+                                                {isCompleted ? '✓' : mission.id}
+                                            </div>
+                                            <div>
+                                                <h3 className="font-bold orbitron text-lg">{mission.name}</h3>
+                                                {isLocked && (
+                                                    <span className="text-xs text-yellow-400">🔒 Unlocks at {mission.unlockTime}</span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <p className="text-sm text-gray-300 mb-3 line-clamp-2">{mission.goal}</p>
+                                    
+                                    <div className="flex items-center justify-between">
+                                        <span className={`text-sm font-bold ${isCompleted ? 'text-green-400' : 'text-purple-400'}`}>
+                                            {isCompleted ? 'COMPLETED' : `+${mission.reward} XP`}
+                                        </span>
+                                        {!isLocked && !isCompleted && (
+                                            <span className="text-purple-400 text-sm">TAP TO START →</span>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        }
+
+        function MissionDetail({ mission, onComplete, onBack, isCompleted }) {
+            const [input, setInput] = useState('');
+            const [songs, setSongs] = useState(['', '', '']);
+            const [zones, setZones] = useState(['', '', '']);
+            const [uploadedFile, setUploadedFile] = useState(null);
+            const [uploadedImage, setUploadedImage] = useState(null);
+            const [error, setError] = useState('');
+
+            // Cargar datos guardados si existe
+            useEffect(() => {
+                const savedImage = localStorage.getItem(`mission_${mission.id}_image`);
+                if (savedImage) {
+                    setUploadedImage(savedImage);
+                }
+                
+                // Cargar datos de misiones de texto
+                const savedData = localStorage.getItem(`mission_${mission.id}_data`);
+                if (savedData) {
+                    try {
+                        const data = JSON.parse(savedData);
+                        if (mission.id === 1 && data.songs) {
+                            setSongs(data.songs);
+                        } else if (mission.id === 5 && data.zones) {
+                            setZones(data.zones);
+                        } else if (data.code) {
+                            setInput(data.code);
+                        }
+                    } catch (e) {
+                        console.log('Error loading saved data');
+                    }
+                }
+            }, [mission.id]);
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const imageData = event.target.result;
+                        setUploadedImage(imageData);
+                        localStorage.setItem(`mission_${mission.id}_image`, imageData);
+                    };
+                    reader.readAsDataURL(file);
+                    setUploadedFile(file);
+                    setError('');
+                }
+            };
+
+            const handleSubmit = () => {
+                if (mission.type === 'code') {
+                    if (input.toLowerCase().trim() === mission.correctCode.toLowerCase()) {
+                        localStorage.setItem(`mission_${mission.id}_data`, JSON.stringify({ code: input }));
+                        onComplete(mission.id, { code: input });
+                    } else {
+                        setError('Incorrect code. Keep searching!');
+                    }
+                } else if (mission.type === 'text') {
+                    const entries = mission.id === 1 ? songs : zones;
+                    if (entries.every(e => e.trim())) {
+                        if (mission.id === 1) {
+                            localStorage.setItem(`mission_${mission.id}_data`, JSON.stringify({ songs: songs }));
+                        } else if (mission.id === 5) {
+                            localStorage.setItem(`mission_${mission.id}_data`, JSON.stringify({ zones: zones }));
+                        }
+                        onComplete(mission.id, { entries });
+                    } else {
+                        setError(`Please fill in all ${mission.requiredCount} entries.`);
+                    }
+                } else if (mission.type === 'photo') {
+                    if (uploadedImage) {
+                        onComplete(mission.id, { file: uploadedFile ? uploadedFile.name : 'image.jpg', image: uploadedImage });
+                    } else {
+                        setError('Please upload a photo.');
+                    }
+                }
+            };
+
+            return (
+                <div className="py-6">
+                    <button 
+                        onClick={onBack}
+                        className="mb-4 text-purple-400 hover:text-purple-300 flex items-center space-x-2"
+                    >
+                        <span>←</span>
+                        <span>Back to Missions</span>
+                    </button>
+
+                    <div className="mission-card rounded-xl p-6">
+                        <div className="flex items-center space-x-4 mb-6">
+                            <div className={`w-16 h-16 rounded-full flex items-center justify-center font-bold orbitron text-2xl ${isCompleted ? 'bg-green-600' : 'bg-purple-600'}`}>
+                                {isCompleted ? '✓' : mission.id}
+                            </div>
+                            <div>
+                                <h2 className="text-2xl font-bold orbitron">{mission.name}</h2>
+                                <span className={`text-sm font-bold ${isCompleted ? 'text-green-400' : 'text-purple-400'}`}>
+                                    {isCompleted ? 'COMPLETED' : `+${mission.reward} XP`}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="mb-6">
+                            <h3 className="font-bold text-purple-300 mb-2">GOAL:</h3>
+                            <p className="text-gray-200">{mission.goal}</p>
+                            
+                            {mission.clue && (
+                                <div className="mt-4 p-3 bg-yellow-900 bg-opacity-30 border-l-4 border-yellow-500 rounded">
+                                    <p className="text-yellow-300"><strong>Clue:</strong> {mission.clue}</p>
+                                </div>
+                            )}
+                            
+                            {mission.notes && (
+                                <div className="mt-4 p-3 bg-blue-900 bg-opacity-30 border-l-4 border-blue-500 rounded">
+                                    <p className="text-blue-300"><strong>Note:</strong> {mission.notes}</p>
+                                </div>
+                            )}
+                        </div>
+
+                        {!isCompleted && (
+                            <div className="space-y-4">
+                                {mission.type === 'code' && (
+                                    <div>
+                                        <label className="block text-sm font-semibold mb-2">Enter Code:</label>
+                                        <input
+                                            type="text"
+                                            value={input}
+                                            onChange={(e) => setInput(e.target.value)}
+                                            className="w-full p-3 rounded-lg"
+                                            placeholder="Enter the secret code..."
+                                        />
+                                    </div>
+                                )}
+
+                                {mission.type === 'text' && mission.id === 1 && (
+                                    <div>
+                                        <label className="block text-sm font-semibold mb-2">Your 3 Songs:</label>
+                                        {songs.map((song, i) => (
+                                            <input
+                                                key={i}
+                                                type="text"
+                                                value={song}
+                                                onChange={(e) => {
+                                                    const newSongs = [...songs];
+                                                    newSongs[i] = e.target.value;
+                                                    setSongs(newSongs);
+                                                }}
+                                                className="w-full p-3 rounded-lg mb-2"
+                                                placeholder={`Song ${i + 1}`}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+
+                                {mission.type === 'text' && mission.id === 5 && (
+                                    <div>
+                                        <label className="block text-sm font-semibold mb-2">3 Game Zones:</label>
+                                        {zones.map((zone, i) => (
+                                            <input
+                                                key={i}
+                                                type="text"
+                                                value={zone}
+                                                onChange={(e) => {
+                                                    const newZones = [...zones];
+                                                    newZones[i] = e.target.value;
+                                                    setZones(newZones);
+                                                }}
+                                                className="w-full p-3 rounded-lg mb-2"
+                                                placeholder={`Game Zone ${i + 1}`}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+
+                                {mission.type === 'photo' && (
+                                    <div>
+                                        <label className="block text-sm font-semibold mb-2">Upload Photo/Screenshot:</label>
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={handleFileUpload}
+                                            className="w-full p-3 rounded-lg"
+                                        />
+                                        {uploadedImage && (
+                                            <div className="mt-4">
+                                                <p className="text-green-400 text-sm mb-2">✓ Image uploaded</p>
+                                                <img 
+                                                    src={uploadedImage} 
+                                                    alt="Uploaded" 
+                                                    className="w-full h-48 object-cover rounded-lg border-2 border-green-500"
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {error && (
+                                    <div className="p-3 bg-red-900 bg-opacity-30 border-l-4 border-red-500 rounded">
+                                        <p className="text-red-300">{error}</p>
+                                    </div>
+                                )}
+
+                                <button
+                                    onClick={handleSubmit}
+                                    className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 font-bold py-3 px-6 rounded-lg orbitron"
+                                >
+                                    COMPLETE MISSION
+                                </button>
+                            </div>
+                        )}
+
+                        {isCompleted && (
+                            <div className="text-center p-6 bg-green-900 bg-opacity-20 border-2 border-green-500 rounded-lg">
+                                <p className="text-2xl mb-2">✓</p>
+                                <p className="text-green-400 font-bold text-xl orbitron">MISSION COMPLETED!</p>
+                                <p className="text-gray-300 mt-2">+{mission.reward} XP earned</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        function RewardsScreen({ userXP, level }) {
+            const rewards = [
+                { name: 'Welcome Badge', xpRequired: 0, description: 'You joined the event!', icon: '🎮' },
+                { name: 'Starter Pack', xpRequired: 500, description: 'Free drink ticket', icon: '🎁' },
+                { name: 'VIP Access', xpRequired: 1500, description: 'Priority entry to game zones', icon: '⭐' },
+                { name: 'Exclusive Merch', xpRequired: 3000, description: 'Limited edition t-shirt', icon: '👕' },
+                { name: 'Grand Prize', xpRequired: 5000, description: 'Gaming setup raffle entry', icon: '🏆' }
+            ];
+
+            return (
+                <div className="py-6">
+                    <h2 className="text-2xl font-bold orbitron text-center mb-6 glow">REWARDS</h2>
+                    <p className="text-center text-gray-300 mb-8">Earn XP to unlock amazing rewards!</p>
+
+                    <div className="space-y-4">
+                        {rewards.map((reward, index) => {
+                            const isUnlocked = userXP >= reward.xpRequired;
+                            return (
+                                <div key={index} className={`mission-card rounded-xl p-5 ${isUnlocked ? 'completed' : ''}`}>
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center space-x-4">
+                                            <span className="text-4xl">{reward.icon}</span>
+                                            <div>
+                                                <h3 className="font-bold text-lg">{reward.name}</h3>
+                                                <p className="text-sm text-gray-300">{reward.description}</p>
+                                            </div>
+                                        </div>
+                                        <div className="text-right">
+                                            {isUnlocked ? (
+                                                <span className="text-green-400 font-bold">✓ UNLOCKED</span>
+                                            ) : (
+                                                <span className="text-purple-400 font-bold">{reward.xpRequired} XP</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        }
+
+        function ProfileScreen({ userName, userXP, level, completedMissions, missions }) {
+            const totalMissions = missions.length;
+            const completionRate = Math.round((completedMissions.length / totalMissions) * 100);
+
+            return (
+                <div className="py-6">
+                    <h2 className="text-2xl font-bold orbitron text-center mb-6 glow">MY PROFILE</h2>
+
+                    <div className="mission-card rounded-xl p-6 mb-6">
+                        <div className="text-center mb-6">
+                            <div className="w-24 h-24 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-full mx-auto mb-4 flex items-center justify-center text-4xl font-bold orbitron">
+                                {userName[0].toUpperCase()}
+                            </div>
+                            <h3 className="text-2xl font-bold orbitron">{userName}</h3>
+                            <p className="text-purple-400">Level {level} Player</p>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-4 text-center">
+                            <div>
+                                <p className="text-3xl font-bold orbitron text-purple-400">{userXP}</p>
+                                <p className="text-sm text-gray-400">Total XP</p>
+                            </div>
+                            <div>
+                                <p className="text-3xl font-bold orbitron text-green-400">{completedMissions.length}</p>
+                                <p className="text-sm text-gray-400">Missions Done</p>
+                            </div>
+                            <div>
+                                <p className="text-3xl font-bold orbitron text-yellow-400">{completionRate}%</p>
+                                <p className="text-sm text-gray-400">Completion</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="mission-card rounded-xl p-6">
+                        <h4 className="font-bold text-lg mb-4 orbitron">Completed Missions</h4>
+                        {completedMissions.length === 0 ? (
+                            <p className="text-gray-400 text-center py-4">No missions completed yet. Start now!</p>
+                        ) : (
+                            <div className="space-y-2">
+                                {completedMissions.map(missionId => {
+                                    const mission = missions.find(m => m.id === missionId);
+                                    return (
+                                        <div key={missionId} className="flex items-center justify-between p-3 bg-green-900 bg-opacity-20 rounded-lg">
+                                            <span className="font-semibold">{mission.name}</span>
+                                            <span className="text-green-400">+{mission.reward} XP</span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        function RankingScreen({ currentUserXP, currentUserName }) {
+            // Mock leaderboard data
+            const leaderboard = [
+                { name: currentUserName, xp: currentUserXP, level: calculateLevel(currentUserXP).level },
+                { name: 'ElGamer2025', xp: 4800, level: 3 },
+                { name: 'ProPlayer99', xp: 4200, level: 3 },
+                { name: 'MissionMaster', xp: 3800, level: 3 },
+                { name: 'XPHunter', xp: 3200, level: 3 },
+                { name: 'LevelUpKing', xp: 2900, level: 2 },
+                { name: 'GamingLegend', xp: 2400, level: 2 },
+                { name: 'QuestSeeker', xp: 1800, level: 2 }
+            ].sort((a, b) => b.xp - a.xp);
+
+            return (
+                <div className="py-6">
+                    <h2 className="text-2xl font-bold orbitron text-center mb-6 glow">LEADERBOARD</h2>
+                    <p className="text-center text-gray-300 mb-8">Top players at Afterparty Gamergy 2025</p>
+
+                    <div className="space-y-3">
+                        {leaderboard.map((player, index) => {
+                            const isCurrentUser = player.name === currentUserName;
+                            const rank = index + 1;
+                            let rankClass = '';
+                            if (rank === 1) rankClass = 'top-1';
+                            else if (rank === 2) rankClass = 'top-2';
+                            else if (rank === 3) rankClass = 'top-3';
+
+                            return (
+                                <div 
+                                    key={index} 
+                                    className={`leaderboard-row ${rankClass} rounded-xl p-4 ${isCurrentUser ? 'ring-2 ring-purple-500' : ''}`}
+                                >
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center space-x-4">
+                                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center font-bold orbitron">
+                                                {rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}
+                                            </div>
+                                            <div>
+                                                <p className="font-bold">
+                                                    {player.name}
+                                                    {isCurrentUser && <span className="text-purple-400 text-sm ml-2">(You)</span>}
+                                                </p>
+                                                <p className="text-sm text-gray-400">Level {player.level}</p>
+                                            </div>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="font-bold text-lg orbitron">{player.xp} XP</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        }
+
+        function SettingsScreen({ userName, setUserName }) {
+            const [tempName, setTempName] = useState(userName);
+
+            const handleSave = () => {
+                if (tempName.trim()) {
+                    setUserName(tempName.trim());
+                    alert('Name updated successfully!');
+                }
+            };
+
+            return (
+                <div className="py-6">
+                    <h2 className="text-2xl font-bold orbitron text-center mb-6 glow">SETTINGS</h2>
+
+                    <div className="mission-card rounded-xl p-6 mb-4">
+                        <h3 className="font-bold text-lg mb-4">Player Name</h3>
+                        <input
+                            type="text"
+                            value={tempName}
+                            onChange={(e) => setTempName(e.target.value)}
+                            className="w-full p-3 rounded-lg mb-4"
+                            placeholder="Enter your name..."
+                        />
+                        <button
+                            onClick={handleSave}
+                            className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 font-bold py-3 px-6 rounded-lg orbitron"
+                        >
+                            SAVE
+                        </button>
+                    </div>
+
+                    <div className="mission-card rounded-xl p-6 mb-4">
+                        <h3 className="font-bold text-lg mb-4">Notifications</h3>
+                        <div className="space-y-3">
+                            <label className="flex items-center justify-between">
+                                <span>Mission Unlocks</span>
+                                <input type="checkbox" defaultChecked className="w-6 h-6" />
+                            </label>
+                            <label className="flex items-center justify-between">
+                                <span>Level Up Alerts</span>
+                                <input type="checkbox" defaultChecked className="w-6 h-6" />
+                            </label>
+                            <label className="flex items-center justify-between">
+                                <span>Event Updates</span>
+                                <input type="checkbox" defaultChecked className="w-6 h-6" />
+                            </label>
+                        </div>
+                    </div>
+
+                    <div className="mission-card rounded-xl p-6 mb-4">
+                        <h3 className="font-bold text-lg mb-4">Language</h3>
+                        <select className="w-full p-3 rounded-lg bg-black bg-opacity-30 border-2 border-purple-500">
+                            <option>English</option>
+                            <option>Español</option>
+                        </select>
+                    </div>
+
+                    <div className="mission-card rounded-xl p-6">
+                        <h3 className="font-bold text-lg mb-4">Feedback</h3>
+                        <p className="text-gray-300 text-sm mb-3">Have suggestions? Let us know!</p>
+                        <button className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 font-bold py-3 px-6 rounded-lg orbitron">
+                            SEND FEEDBACK
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Render App
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>

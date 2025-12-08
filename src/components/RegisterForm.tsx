@@ -62,18 +62,36 @@ export function RegisterForm() {
 
       // Wait a moment for trigger to create profile, then manually insert username
       if (authData?.user?.id) {
-        // Small delay to ensure trigger has run
-        await new Promise(resolve => setTimeout(resolve, 500));
+        // Small delay to ensure trigger has run (slightly longer to be safer)
+        await new Promise(resolve => setTimeout(resolve, 1500));
 
-        // Now update the profile with the username
-        const { error: updateError } = await supabase
-          .from("profiles")
-          .update({ username })
-          .eq("id", authData.user.id);
+        // Try updating profile via server admin API to avoid RLS/client-perms issues
+        try {
+          const resp = await fetch("/api/game/profile", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_id: authData.user.id, username }),
+          });
 
-        if (updateError) {
-          console.error("Error updating profile with username:", updateError);
-          // Don't fail, just log it
+          if (!resp.ok) {
+            const errJson = await resp.json().catch(() => ({}));
+            console.error("Server profile update failed:", errJson || resp.statusText);
+          }
+        } catch (e) {
+          console.error("Network error calling server profile PUT:", e);
+        }
+
+        // Fallback: try updating from the client (may fail if RLS blocks it)
+        try {
+          const { error: updateError } = await supabase
+            .from("profiles")
+            .update({ username })
+            .eq("id", authData.user.id);
+          if (updateError) {
+            console.error("Client-side profile update error:", updateError);
+          }
+        } catch (e) {
+          console.error("Client-side update threw:", e);
         }
       }
 

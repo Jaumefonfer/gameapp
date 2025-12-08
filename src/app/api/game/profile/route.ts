@@ -11,10 +11,10 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "user_id required" }, { status: 400 });
     }
 
+    // Use upsert so the profile is created if it doesn't exist yet (fixes race on signup)
     const { error } = await supabase
       .from("profiles")
-      .update({ language, notifications_enabled, username })
-      .eq("id", user_id);
+      .upsert({ id: user_id, language, notifications_enabled, username });
 
     if (error) {
       console.error("Profile update error:", error);

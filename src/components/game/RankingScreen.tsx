@@ -2,6 +2,27 @@
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 
+// --- 1. DEFINIMOS LA LÓGICA DE NIVELES AQUÍ ---
+const LEVEL_THRESHOLDS = [
+  { level: 0, xpNeeded: 0, totalXP: 0 },
+  { level: 1, xpNeeded: 500, totalXP: 500 },
+  { level: 2, xpNeeded: 1000, totalXP: 1500 },
+  { level: 3, xpNeeded: 1500, totalXP: 3000 },
+  { level: 4, xpNeeded: 2000, totalXP: 5000 }
+];
+
+// Función para calcular nivel basado en XP (la misma que en Dashboard)
+function calculateLevel(xp: number) {
+  let currentLevel = 0;
+  for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
+    if (xp >= LEVEL_THRESHOLDS[i].totalXP) {
+      currentLevel = LEVEL_THRESHOLDS[i].level;
+      break;
+    }
+  }
+  return currentLevel;
+}
+
 interface RankingUser {
   id: string;
   username: string | null;
@@ -16,10 +37,12 @@ export default function RankingScreen({ currentUserId, userXP, completedMissions
 
   // Datos locales del usuario actual
   const currentUserXP = userXP ?? 0;
+  // Calculamos también el nivel del usuario actual al vuelo
+  const currentUserLevel = calculateLevel(currentUserXP);
 
   useEffect(() => {
     fetchRanking();
-    // Subscribe to real-time changes
+    
     const supabase = createClient();
     const subscription = supabase
       .channel("profiles-changes")
@@ -36,9 +59,11 @@ export default function RankingScreen({ currentUserId, userXP, completedMissions
   const fetchRanking = async () => {
     try {
       const supabase = createClient();
+      
+      // NOTA: Ya no necesitamos pedir 'level' a la base de datos, solo XP
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, username, xp, level")
+        .select("id, username, xp") 
         .order("xp", { ascending: false })
         .limit(100);
 
@@ -47,8 +72,10 @@ export default function RankingScreen({ currentUserId, userXP, completedMissions
         return;
       }
 
+      // Mapeamos y CALCULAMOS el nivel al vuelo
       const ranked = (data || []).map((user: any, idx: number) => ({
         ...user,
+        level: calculateLevel(user.xp || 0), // <--- AQUÍ ESTÁ LA MAGIA
         rank: idx + 1,
       }));
 
@@ -91,18 +118,20 @@ export default function RankingScreen({ currentUserId, userXP, completedMissions
                     </span>
                   </div>
                   <div className="text-right">
+                    {/* Aquí usamos el nivel calculado dinámicamente */}
                     <span className="block font-bold text-purple-300 text-sm">Lvl {user.level}</span>
                     <span className="block text-xs text-purple-400">{user.xp} XP</span>
                   </div>
                 </div>
               )) : (
+                // Estado vacío o carga inicial fallida (fallback visual)
                 <div className="flex items-center justify-between p-3 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 border border-yellow-400">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-lg text-yellow-300">1.</span>
                     <span className="font-orbitron text-yellow-300">You</span>
                   </div>
                   <div className="text-right">
-                    <span className="block font-bold text-yellow-300 text-sm">Lvl 0</span>
+                    <span className="block font-bold text-yellow-300 text-sm">Lvl {currentUserLevel}</span>
                     <span className="block text-xs text-yellow-400">{currentUserXP} XP</span>
                   </div>
                 </div>

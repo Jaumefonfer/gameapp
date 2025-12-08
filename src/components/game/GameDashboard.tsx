@@ -6,17 +6,18 @@ import ProfileScreen from "./ProfileScreen";
 import SettingsScreen from "./SettingsScreen";
 
 // --- DATOS HARCODED (Puedes mover a @/data/missions.ts más tarde) ---
+
 const MISSIONS = [
   { id: 1, name: "DJ MASTER", goal: "Write the names of 3 songs you want to hear tonight.", reward: 50, type: "text", unlockTime: null },
   { id: 2, name: "EASTER EGG", goal: "Find the hidden code and enter it in the app.", correctCode: "need support for one more shot", reward: 50, type: "code", unlockTime: null },
-  { id: 3, name: "PHOTO MODE", goal: "Take a photo at the official photocall and upload it.", reward: 100, type: "photo", unlockTime: null },
+  { id: 3, name: "PHOTO MODE", goal: "Take a photo at the official photocall and upload it.", reward: 200, type: "photo", unlockTime: null },
   { id: 4, name: "FIND YOUR DUO", goal: "Find the person with the same card and upload a photo together.", reward: 100, type: "photo", unlockTime: null },
-  { id: 5, name: "GAME ZONE", goal: "Write the names of 3 different game zones at the Afterparty.", reward: 50, type: "text", unlockTime: null },
-  { id: 6, name: "THE SHOW", goal: "Take a photo/video of the guest artist and upload screenshot of Instagram post.", reward: 300, type: "photo", unlockTime: "02:15" },
-  { id: 7, name: "MVP", goal: "Collect at least 3 drink stamps and show at checkpoint.", reward: 100, type: "photo", unlockTime: null },
-  { id: 8, name: "LORE BOMB", goal: "Post a photo to X with #AfterpartyGamergy2025 and upload screenshot.", reward: 150, type: "photo", unlockTime: null },
-  { id: 9, name: "GG, EZ CLAP", goal: "Collect at least 5 drink stamps and show to checkpoint.", reward: 250, type: "photo", unlockTime: null },
-  { id: 10, name: "FINISH HIM", goal: "Record a mini-video and upload screenshot of Instagram Story.", reward: 350, type: "video", unlockTime: "03:30" }
+  { id: 5, name: "TRIVIA", goal: "Who won the League of Legends Worlds this year?", reward: 50, type: "text", unlockTime: null },
+  { id: 6, name: "THE SHOW", goal: "Take a video of the artist singing live and upload it to Instagram mentioning @keybladerap and @dues.agency, then upload a screenshot here.", reward: 300, type: "photo", unlockTime: "02:15" },
+  { id: 7, name: "MVP", goal: "Take a photo showing at least three stamps you’ve collected for ordering drinks at the bar and upload it here.", reward: 100, type: "photo", unlockTime: null },
+  { id: 8, name: "LORE BOMB", goal: "(menciona a @gamergyyyyy)", reward: 150, type: "photo", unlockTime: null },
+  { id: 9, name: "GG, EZ CLAP", goal: "Take a photo showing at least five stamps you’ve collected for ordering drinks at the bar and upload it here.", reward: 250, type: "photo", unlockTime: null },
+  { id: 10, name: "FINAL BOSS", goal: "Upload a video to social media summarizing your night and mention Gamergy (@gamergy on X or @gamergy_es on Instagram) and Dües (@duesagency on X or @dues.agency on Instagram), include the hashtag #AfterpartyGamergy2025, and then upload a screenshot here.", reward: 350, type: "video", unlockTime: "03:30" }
 ];
 
 const LEVEL_THRESHOLDS = [
@@ -43,21 +44,34 @@ function calculateLevel(xp: number) {
 export default function GameDashboard({ user }: { user: any }) {
   const [currentScreen, setCurrentScreen] = useState("home");
   const [selectedMission, setSelectedMission] = useState<number | null>(null);
-  const [userXP, setUserXP] = useState(() => {
-    if (typeof window === "undefined") return 0;
-    const saved = localStorage.getItem("gameXP");
-    return saved ? parseInt(saved) : 0;
-  });
-  const [completedMissions, setCompletedMissions] = useState<number[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem("completedMissions");
-    return saved ? JSON.parse(saved) : [];
-  });
-  const [missionData, setMissionData] = useState<Record<number, any>>(() => {
-    if (typeof window === "undefined") return {};
-    const saved = localStorage.getItem("missionData");
-    return saved ? JSON.parse(saved) : {};
-  });
+  const [userXP, setUserXP] = useState<number>(0);
+  const [completedMissions, setCompletedMissions] = useState<number[]>([]);
+  const [missionData, setMissionData] = useState<Record<number, any>>({});
+
+  // Helper to build per-user storage keys
+  const storageKey = (key: string) => {
+    const uid = user?.id ?? "guest";
+    return `${key}_${uid}`;
+  };
+
+  // Load per-user data from localStorage when user changes (or on mount)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const uid = user?.id ?? "guest";
+    try {
+      const xpRaw = localStorage.getItem(`gameXP_${uid}`);
+      const savedXP = xpRaw ? parseInt(xpRaw) : 0;
+      setUserXP(savedXP);
+
+      const completedRaw = localStorage.getItem(`completedMissions_${uid}`);
+      setCompletedMissions(completedRaw ? JSON.parse(completedRaw) : []);
+
+      const missionDataRaw = localStorage.getItem(`missionData_${uid}`);
+      setMissionData(missionDataRaw ? JSON.parse(missionDataRaw) : {});
+    } catch (e) {
+      console.error("Error loading user data from localStorage", e);
+    }
+  }, [user?.id]);
 
   // Calcula nivel y progreso
   const { level, xpForNextLevel } = calculateLevel(userXP);
@@ -109,10 +123,14 @@ export default function GameDashboard({ user }: { user: any }) {
       const newCompleted = [...completedMissions, missionId];
       const newMissionData = { ...missionData, [missionId]: data };
 
-      // Guardar en localStorage
-      localStorage.setItem("gameXP", newXP.toString());
-      localStorage.setItem("completedMissions", JSON.stringify(newCompleted));
-      localStorage.setItem("missionData", JSON.stringify(newMissionData));
+      // Guardar en localStorage (por usuario)
+      try {
+        localStorage.setItem(storageKey("gameXP"), newXP.toString());
+        localStorage.setItem(storageKey("completedMissions"), JSON.stringify(newCompleted));
+        localStorage.setItem(storageKey("missionData"), JSON.stringify(newMissionData));
+      } catch (e) {
+        console.error("Error saving mission completion to localStorage", e);
+      }
 
       // Actualizar estado
       setUserXP(newXP);
@@ -127,30 +145,89 @@ export default function GameDashboard({ user }: { user: any }) {
 
   // Mock load: si quieres cargar desde Supabase, reemplaza useEffect por fetch real
   useEffect(() => {
-    // ejemplo: cargar XP del usuario desde DB al montar
-    // setUserXP(120); // descomenta para pruebas
-  }, []);
+    // Cuando el usuario inicia sesión, intentar cargar su perfil y misiones completadas
+    // desde Supabase (canónico). Si falla, se usa el localStorage ya cargado arriba.
+    const loadFromServer = async () => {
+      if (!user?.id) return;
+      try {
+        const supabase = createSupabaseClient();
 
-  // Guardar XP en localStorage cuando cambia
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("gameXP", userXP.toString());
-    }
-  }, [userXP]);
+        // Cargar XP/level desde profiles
+        const { data: profileData, error: profileErr } = await supabase
+          .from("profiles")
+          .select("xp, level")
+          .eq("id", user.id)
+          .single();
 
-  // Guardar misiones completadas en localStorage cuando cambian
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("completedMissions", JSON.stringify(completedMissions));
-    }
-  }, [completedMissions]);
+        if (!profileErr && profileData) {
+          const xp = (profileData as any).xp || 0;
+          setUserXP(xp);
+          try { localStorage.setItem(storageKey("gameXP"), String(xp)); } catch (e) {}
+        }
 
-  // Guardar datos de misiones en localStorage cuando cambian
+        // Cargar misiones completadas y pruebas
+        const { data: completedRows, error: missionsErr } = await supabase
+          .from("completed_missions")
+          .select("mission_id, proof_url, proof_text")
+          .eq("user_id", user.id);
+
+        if (!missionsErr && Array.isArray(completedRows)) {
+          const newCompleted = (completedRows as any[]).map((r) => Number(r.mission_id));
+          const newMissionData: Record<number, any> = {};
+          (completedRows as any[]).forEach((r) => {
+            if (r.mission_id) newMissionData[Number(r.mission_id)] = { proof_url: r.proof_url || null, proof_text: r.proof_text || null };
+          });
+
+          setCompletedMissions(newCompleted);
+          setMissionData((prev) => ({ ...prev, ...newMissionData }));
+
+          try {
+            localStorage.setItem(storageKey("completedMissions"), JSON.stringify(newCompleted));
+            localStorage.setItem(storageKey("missionData"), JSON.stringify({ ...(JSON.parse(localStorage.getItem(storageKey("missionData")) || "{}")), ...newMissionData }));
+          } catch (e) {
+            console.error("Error saving server data to localStorage", e);
+          }
+        }
+      } catch (e) {
+        console.error("Error loading user data from server:", e);
+      }
+    };
+
+    loadFromServer();
+  }, [user?.id]);
+
+  // Guardar XP en localStorage cuando cambia (por usuario)
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("missionData", JSON.stringify(missionData));
+    if (typeof window === "undefined") return;
+    try {
+      const key = storageKey("gameXP");
+      localStorage.setItem(key, userXP.toString());
+    } catch (e) {
+      console.error("Error saving XP to localStorage", e);
     }
-  }, [missionData]);
+  }, [userXP, user?.id]);
+
+  // Guardar misiones completadas en localStorage cuando cambian (por usuario)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const key = storageKey("completedMissions");
+      localStorage.setItem(key, JSON.stringify(completedMissions));
+    } catch (e) {
+      console.error("Error saving completedMissions to localStorage", e);
+    }
+  }, [completedMissions, user?.id]);
+
+  // Guardar datos de misiones en localStorage cuando cambian (por usuario)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const key = storageKey("missionData");
+      localStorage.setItem(key, JSON.stringify(missionData));
+    } catch (e) {
+      console.error("Error saving missionData to localStorage", e);
+    }
+  }, [missionData, user?.id]);
 
   return (
     <div className="min-h-screen pb-24 bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e]">
@@ -259,8 +336,8 @@ export default function GameDashboard({ user }: { user: any }) {
           </div>
         )}
 
-        {currentScreen === "ranking" && <RankingScreen currentUserId={user?.id} userXP={userXP} completedMissions={completedMissions} />}
-        {currentScreen === "profile" && <ProfileScreen userId={user?.id} userXP={userXP} completedMissions={completedMissions} />}
+        {currentScreen === "ranking" && <RankingScreen key={user?.id} currentUserId={user?.id} userXP={userXP} completedMissions={completedMissions} />}
+        {currentScreen === "profile" && <ProfileScreen key={user?.id} userId={user?.id} userXP={userXP} completedMissions={completedMissions} />}
         {currentScreen === "settings" && <SettingsScreen userId={user?.id} email={user?.email} />}
       </main>
 

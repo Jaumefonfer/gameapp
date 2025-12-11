@@ -94,16 +94,8 @@ export default function GameDashboard({ user }: { user: any }) {
   const baseTotal = LEVEL_THRESHOLDS[level]?.totalXP || 0;
   const progressPercent = Math.max(0, Math.min(100, ((userXP - baseTotal) / (xpForNextLevel - baseTotal)) * 100));
 
-  // Check de unlock por hora (formato HH:MM)
-  const isMissionUnlocked = (mission: any) => {
-    if (!mission.unlockTime) return true;
-    // Obtiene hora local actual en formato HH:MM
-    const now = new Date();
-    const hh = String(now.getHours()).padStart(2, "0");
-    const mm = String(now.getMinutes()).padStart(2, "0");
-    const current = `${hh}:${mm}`;
-    return current >= mission.unlockTime;
-  };
+  // Todas las misiones están siempre disponibles
+  const isMissionUnlocked = () => true;
 
   const handleMissionComplete = async (missionId: number, data: any) => {
     const mission = MISSIONS.find((m) => m.id === missionId);
@@ -357,12 +349,11 @@ export default function GameDashboard({ user }: { user: any }) {
         {currentScreen === "missions" && !selectedMission && (
           <div className="grid gap-3">
             {MISSIONS.map((mission) => {
-              const unlocked = isMissionUnlocked(mission);
               return (
                 <div
                   key={mission.id}
-                  onClick={() => unlocked && setSelectedMission(mission.id)}
-                  className={`mission-card p-4 rounded-xl flex justify-between items-center ${completedMissions.includes(mission.id) ? "border-green-500" : ""} ${!unlocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:scale-[1.01]"}`}
+                  onClick={() => setSelectedMission(mission.id)}
+                  className={`mission-card p-4 rounded-xl flex justify-between items-center ${completedMissions.includes(mission.id) ? "border-green-500" : ""} cursor-pointer hover:scale-[1.01]`}
                 >
                   <div className="flex items-center gap-3">
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${completedMissions.includes(mission.id) ? "bg-green-600" : "bg-purple-600"}`}>
@@ -375,7 +366,6 @@ export default function GameDashboard({ user }: { user: any }) {
                   </div>
                   <div className="text-right flex flex-col items-end gap-1">
                     <span className="block font-bold text-purple-400">+{mission.reward} XP</span>
-                    {!unlocked && <span className="text-xs text-yellow-300">Unlocks at {mission.unlockTime}</span>}
                     {completedMissions.includes(mission.id) && (
                       <button
                         type="button"

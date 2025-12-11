@@ -57,9 +57,9 @@ export default function LoginForm() {
                 "0 0 10px rgba(139,92,246,0.8), 0 0 20px rgba(139,92,246,0.6), 0 0 30px rgba(139,92,246,0.4)",
             }}
           >
-            ¡Únete a la aventura y gana recompensas!
+            Join the adventure and earn rewards!
           </h1>
-          <p className="text-sm text-purple-200 mt-2">Regístrate y consigue recompensas al completar misiones dentro del evento.</p>
+          <p className="text-sm text-purple-200 mt-2">Register and earn rewards by completing missions within the event.</p>
         </div>
 
         <div

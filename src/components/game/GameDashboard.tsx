@@ -5,17 +5,33 @@ import RankingScreen from "./RankingScreen";
 import ProfileScreen from "./ProfileScreen";
 import SettingsScreen from "./SettingsScreen";
 
+// Accessible trash icon
+function TrashIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 7h12M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M10 11v6m4-6v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12" />
+    </svg>
+  );
+}
+
 // --- DATOS HARCODED (Puedes mover a @/data/missions.ts más tarde) ---
 
 const MISSIONS = [
   { id: 1, name: "DJ MASTER", goal: "Write the names of 3 songs you want to hear tonight.", reward: 50, type: "text", unlockTime: null },
   { id: 2, name: "EASTER EGG", goal: "Find the hidden code and enter it in the app.", correctCode: "need support for one more shot", reward: 50, type: "code", unlockTime: null },
-  { id: 3, name: "PHOTO MODE", goal: "Take a photo at the official photocall and upload it.", reward: 200, type: "photo", unlockTime: null },
+  { id: 3, name: "RED BULL PHOTOCALL", goal: "Take a photo at the official photocall and upload it.", reward: 200, type: "photo", unlockTime: null },
   { id: 4, name: "FIND YOUR DUO", goal: "Find the person with the same card and upload a photo together.", reward: 100, type: "photo", unlockTime: null },
   { id: 5, name: "TRIVIA", goal: "Who won the League of Legends Worlds this year?", reward: 50, type: "text", unlockTime: null },
-  { id: 6, name: "THE SHOW", goal: "Take a video of the artist singing live and upload it to Instagram mentioning @keybladerap and @dues.agency, then upload a screenshot here.", reward: 300, type: "photo", unlockTime: "02:15" },
+  { id: 6, name: "THE SHOW", goal: "Take a video of the artist singing live and upload it to Instagram mentioning @keybladerap and @duesagencia, then upload a screenshot here.", reward: 300, type: "photo", unlockTime: "02:15" },
   { id: 7, name: "MVP", goal: "Take a photo showing at least three stamps you’ve collected for ordering drinks at the bar and upload it here.", reward: 100, type: "photo", unlockTime: null },
-  { id: 8, name: "LORE BOMB", goal: "(menciona a @gamergyyyyy)", reward: 150, type: "photo", unlockTime: null },
+  { id: 8, name: "COMING SOON", goal: "What would you like to see at the next Afterparty? And rate our application with stars.", reward: 150, type: "text", unlockTime: null },
   { id: 9, name: "GG, EZ CLAP", goal: "Take a photo showing at least five stamps you’ve collected for ordering drinks at the bar and upload it here.", reward: 250, type: "photo", unlockTime: null },
   { id: 10, name: "FINAL BOSS", goal: "Upload a video to social media summarizing your night and mention Gamergy (@gamergy on X or @gamergy_es on Instagram) and Dües (@duesagency on X or @dues.agency on Instagram), include the hashtag #AfterpartyGamergy2025, and then upload a screenshot here.", reward: 350, type: "video", unlockTime: "03:30" }
 ];
@@ -118,8 +134,19 @@ export default function GameDashboard({ user }: { user: any }) {
 
       const json = await res.json();
 
-      // Guardar datos inmediatamente en localStorage
-      const newXP = json?.xp || userXP + mission.reward;
+      // Determine authoritative XP: prefer server value, otherwise try to read profile
+      let newXP: number;
+      if (typeof json?.xp === "number") {
+        newXP = json.xp;
+      } else {
+        try {
+          const supabase = createSupabaseClient();
+          const { data: profileData } = await supabase.from("profiles").select("xp").eq("id", user.id).single();
+          newXP = (profileData as any)?.xp ?? (userXP + mission.reward);
+        } catch (e) {
+          newXP = userXP + mission.reward;
+        }
+      }
       const newCompleted = [...completedMissions, missionId];
       const newMissionData = { ...missionData, [missionId]: data };
 
@@ -141,6 +168,65 @@ export default function GameDashboard({ user }: { user: any }) {
       console.error(e);
       alert("Network error while saving mission");
     }
+  };
+
+  // Eliminar una misión completada: "como si no la hubiera hecho"
+  const handleDeleteMission = async (missionId: number) => {
+    const mission = MISSIONS.find((m) => m.id === missionId);
+    if (!mission) return;
+    if (!completedMissions.includes(missionId)) return;
+
+    if (!confirm("¿Eliminar esta misión? Se borrarán la prueba y la XP asociada.")) return;
+
+    // Optimistic update: actualizar localmente primero
+    const newCompleted = completedMissions.filter((id) => id !== missionId);
+    const newMissionData = { ...missionData };
+    if (newMissionData[missionId]) delete newMissionData[missionId];
+
+    // Restar la XP asociada a la misión
+    const newXP = Math.max(0, userXP - (mission.reward || 0));
+
+    // Try to notify server and prefer its XP result if available
+    try {
+      if (user?.id) {
+        const res = await fetch("/api/game/complete", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: user.id, mission_id: missionId, reward: mission.reward }),
+        });
+        if (res.ok) {
+          const j = await res.json().catch(() => ({}));
+          if (typeof j?.xp === "number") {
+            // use server authoritative value
+            try { localStorage.setItem(storageKey("gameXP"), String(j.xp)); } catch (e) {}
+            setUserXP(j.xp);
+          } else {
+            setUserXP(newXP);
+          }
+        } else {
+          // fallback to local calculation
+          setUserXP(newXP);
+        }
+      } else {
+        setUserXP(newXP);
+      }
+    } catch (e) {
+      console.warn("Error calling delete API:", e);
+      setUserXP(newXP);
+    }
+
+    // Guardar en localStorage (por usuario) para completed/missionData y xp
+    try {
+      localStorage.setItem(storageKey("completedMissions"), JSON.stringify(newCompleted));
+      localStorage.setItem(storageKey("missionData"), JSON.stringify(newMissionData));
+    } catch (e) {
+      console.error("Error saving deletion to localStorage", e);
+    }
+
+    // Actualizar estados
+    setCompletedMissions(newCompleted);
+    setMissionData(newMissionData);
+    setSelectedMission(null);
   };
 
   // Mock load: si quieres cargar desde Supabase, reemplaza useEffect por fetch real
@@ -287,9 +373,20 @@ export default function GameDashboard({ user }: { user: any }) {
                       <p className="text-xs text-purple-300">{mission.goal.substring(0, 60)}{mission.goal.length > 60 ? "..." : ""}</p>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right flex flex-col items-end gap-1">
                     <span className="block font-bold text-purple-400">+{mission.reward} XP</span>
                     {!unlocked && <span className="text-xs text-yellow-300">Unlocks at {mission.unlockTime}</span>}
+                    {completedMissions.includes(mission.id) && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleDeleteMission(mission.id); }}
+                        title="Eliminar misión completada"
+                        aria-label={`Eliminar misión ${mission.name}`}
+                        className="text-red-400 hover:text-red-200 mt-1 p-1 rounded focus:outline-none focus:ring-2 focus:ring-red-400"
+                      >
+                        <TrashIcon className="w-5 h-5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -306,12 +403,52 @@ export default function GameDashboard({ user }: { user: any }) {
             {/* Mostrar si ya está completada */}
             {completedMissions.includes(selectedMission) && (
               <div className="p-4 bg-green-900/30 border border-green-500 rounded-lg mb-4">
-                <p className="text-green-400 font-bold">✓ MISSION COMPLETED!</p>
+                <div className="flex justify-between items-start">
+                  <p className="text-green-400 font-bold">✓ MISSION COMPLETED!</p>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMission(selectedMission)}
+                    title="Eliminar misión completada"
+                    aria-label={`Eliminar misión ${MISSIONS.find((m) => m.id === selectedMission)?.name}`}
+                    className="text-red-400 hover:text-red-200 p-1 rounded focus:outline-none focus:ring-2 focus:ring-red-400"
+                  >
+                    <TrashIcon className="w-5 h-5" />
+                  </button>
+                </div>
                 <p className="text-green-300 text-sm">+{MISSIONS.find((m) => m.id === selectedMission)?.reward} XP earned</p>
+
+                {/* Show uploaded image/video if present */}
                 {missionData[selectedMission]?.proof_url && (
                   <div className="mt-3">
                     <p className="text-sm text-gray-300 mb-2">Uploaded proof:</p>
                     <img src={missionData[selectedMission].proof_url} alt="Proof" className="max-w-full h-48 object-cover rounded-lg" />
+                  </div>
+                )}
+
+                {/* Show proof_text and possible rating encoded in it */}
+                {missionData[selectedMission]?.proof_text && (
+                  <div className="mt-3 text-sm text-gray-200">
+                    <p className="text-sm text-gray-300 mb-1">Your submission:</p>
+                    {(() => {
+                      const raw: string = missionData[selectedMission].proof_text;
+                      if (raw.startsWith("RATING:")) {
+                        const parts = raw.split("\n");
+                        const ratingPart = parts[0].split(":")[1] || "0";
+                        const ratingNum = parseInt(ratingPart, 10) || 0;
+                        const comment = parts.slice(1).join("\n");
+                        return (
+                          <div>
+                            <div className="mb-1">
+                              {Array.from({ length: 5 }).map((_, i) => (
+                                <span key={i} className={`text-lg ${i < ratingNum ? "text-yellow-400" : "text-gray-500"}`}>★</span>
+                              ))}
+                            </div>
+                            {comment && <pre className="whitespace-pre-wrap text-xs text-gray-300 bg-black/20 p-2 rounded">{comment}</pre>}
+                          </div>
+                        );
+                      }
+                      return <pre className="whitespace-pre-wrap text-xs text-gray-300 bg-black/20 p-2 rounded">{raw}</pre>;
+                    })()}
                   </div>
                 )}
               </div>
@@ -355,10 +492,66 @@ export default function GameDashboard({ user }: { user: any }) {
 
 function MissionTextForm({ missionId, onComplete }: { missionId: number; onComplete: (id: number, data: any) => void; }) {
   const [value, setValue] = useState("");
+  const [rating, setRating] = useState<number>(0);
+
+  const handleSubmit = () => {
+    const text = value.trim();
+
+    // Special validation for TRIVIA mission (id: 5)
+    if (missionId === 5) {
+      const allowed = ["faker", "sk", "t1", "skt"];
+      const tokens = (text.toLowerCase().match(/\b[\w\d]+\b/g) || []).map((t) => t.toLowerCase());
+      const ok = tokens.some((t) => allowed.includes(t));
+      if (!ok) return alert("Incorrect answer. Try again.");
+      onComplete(missionId, { proof_text: text });
+      return;
+    }
+
+    // For mission 8: allow text OR rating (or both). If neither present, ask user.
+    if (missionId === 8) {
+      if (text.length === 0 && rating === 0) return alert("Please add a comment or give a rating.");
+      // Encode rating into proof_text so backend stores it in the same column
+      let proofText = "";
+      if (rating > 0) {
+        proofText = `RATING:${rating}`;
+        if (text.length > 0) proofText += `\n${text}`;
+      } else {
+        proofText = text;
+      }
+      onComplete(missionId, { proof_text: proofText });
+      return;
+    }
+
+    // Default: require text
+    if (text.length === 0) return alert("Please add your answer.");
+    onComplete(missionId, { proof_text: text });
+  };
+
   return (
     <div>
       <textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="Write your answer..." className="w-full p-3 rounded-md bg-black/30 text-white mb-3" />
-      <button onClick={() => { if (value.trim().length === 0) return alert("Please add your answer."); onComplete(missionId, { proof_text: value }); }} className="w-full py-3 bg-green-600 rounded-lg font-bold">Submit</button>
+
+      {/* If missionId 8, show star rating UI */}
+      {missionId === 8 && (
+        <div className="mb-3">
+          <p className="text-sm text-gray-300 mb-2">Valora tu experiencia:</p>
+          <div className="flex gap-1">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setRating(n)}
+                className={`text-2xl ${rating >= n ? "text-yellow-400" : "text-gray-500"}`}
+                aria-label={`Rate ${n} star${n > 1 ? "s" : ""}`}
+              >
+                ★
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <button onClick={handleSubmit} className="w-full py-3 bg-green-600 rounded-lg font-bold">Submit</button>
     </div>
   );
 }

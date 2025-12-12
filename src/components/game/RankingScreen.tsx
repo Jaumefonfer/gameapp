@@ -29,6 +29,7 @@ interface RankingUser {
   xp: number;
   level: number;
   rank: number;
+  lastCompleted?: string | null;
 }
 
 export default function RankingScreen({ currentUserId, userXP, completedMissions }: { currentUserId: string; userXP?: number; completedMissions?: number[] }) {
@@ -42,7 +43,7 @@ export default function RankingScreen({ currentUserId, userXP, completedMissions
 
   useEffect(() => {
     fetchRanking();
-    
+
     const supabase = createClient();
     const subscription = supabase
       .channel("profiles-changes")
@@ -58,28 +59,25 @@ export default function RankingScreen({ currentUserId, userXP, completedMissions
 
   const fetchRanking = async () => {
     try {
-      const supabase = createClient();
-      
-      // NOTA: Ya no necesitamos pedir 'level' a la base de datos, solo XP
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, username, xp") 
-        .order("xp", { ascending: false })
-        .limit(100);
-
-      if (error) {
-        console.error(error);
+      // Use server-side computed ranking to reduce client work and optimize DB usage
+      const res = await fetch("/api/game/ranking");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        console.error("Error fetching ranking endpoint:", err);
+        setRanking([]);
         return;
       }
-
-      // Mapeamos y CALCULAMOS el nivel al vuelo
-      const ranked = (data || []).map((user: any, idx: number) => ({
-        ...user,
-        level: calculateLevel(user.xp || 0), // <--- AQUÍ ESTÁ LA MAGIA
-        rank: idx + 1,
+      const json = await res.json();
+      // Map server result to include calculated level
+      const mapped = (json || []).map((u: any) => ({
+        id: u.id,
+        username: u.username ?? null,
+        xp: u.xp ?? 0,
+        lastCompleted: u.lastCompleted ?? null,
+        level: calculateLevel(u.xp ?? 0),
+        rank: u.rank ?? 0,
       }));
-
-      setRanking(ranked);
+      setRanking(mapped);
     } catch (e) {
       console.error(e);
     } finally {

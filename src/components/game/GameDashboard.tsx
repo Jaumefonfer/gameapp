@@ -33,7 +33,7 @@ const MISSIONS = [
   { id: 7, name: "MVP", goal: "Take a photo showing at least three stamps you’ve collected for ordering drinks at the bar and upload it here.", reward: 100, type: "photo", unlockTime: null },
   { id: 8, name: "COMING SOON", goal: "What would you like to see at the next Afterparty? And rate our application with stars.", reward: 150, type: "text", unlockTime: null },
   { id: 9, name: "GG, EZ CLAP", goal: "Take a photo showing at least five stamps you’ve collected for ordering drinks at the bar and upload it here.", reward: 250, type: "photo", unlockTime: null },
-  { id: 10, name: "FINAL BOSS", goal: "Upload a video to social media summarizing your night and mention Gamergy (@gamergy on X or @gamergy_es on Instagram) and Dües (@duesagencia on X or @dues.agency on Instagram), include the hashtag #AfterpartyGamergy2025, and then upload a screenshot here.", reward: 350, type: "video", unlockTime: "03:30" }
+  { id: 10, name: "FINAL BOSS", goal: "Upload a video to social media summarizing your night and mention Gamergy (@gamergy on X or @gamergy_es on Instagram) and Dües (@duesagencia on X or @duesagencia on Instagram), include the hashtag #AfterpartyGamergy2025, and then upload a screenshot here.", reward: 350, type: "video", unlockTime: "03:30" }
 ];
 
 const LEVEL_THRESHOLDS = [
